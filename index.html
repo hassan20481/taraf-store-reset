@@ -1,24 +1,106 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>تعيين كلمة مرور جديدة — ترف ستور | TARAF STORE</title>
-<style>body{font-family:system-ui,sans-serif;background:#f7f2ea;margin:0;padding:24px;color:#2b2118}.card{max-width:420px;margin:40px auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 24px rgba(0,0,0,.12)}h1{font-size:20px}label{display:block;margin:14px 0 6px}input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px}button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:#6b4f1d;color:#fff;font-size:16px}#msg{margin-top:14px;line-height:1.7}</style></head>
-<body><div class="card"><h1>تعيين كلمة مرور جديدة</h1><p>ترف ستور | TARAF STORE — حساب الإدارة السحابي</p>
-<label>كلمة المرور الجديدة</label><input id="p1" type="password" autocomplete="new-password">
-<label>تأكيد كلمة المرور</label><input id="p2" type="password" autocomplete="new-password">
-<button onclick="go()">حفظ كلمة المرور الجديدة</button><div id="msg"></div></div>
+<style>
+body{font-family:system-ui,sans-serif;background:#f7f2ea;margin:0;padding:24px;color:#2b2118}
+.card{max-width:420px;margin:40px auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 24px rgba(0,0,0,.12)}
+h1{font-size:20px}
+label{display:block;margin:14px 0 6px}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:#6b4f1d;color:#fff;font-size:16px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+#msg{margin-top:14px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>تعيين كلمة مرور جديدة</h1>
+<p>ترف ستور | TARAF STORE — حساب الإدارة السحابي</p>
+<label>كلمة المرور الجديدة</label>
+<input id="p1" type="password" autocomplete="new-password">
+<label>تأكيد كلمة المرور</label>
+<input id="p2" type="password" autocomplete="new-password">
+<button id="btn" onclick="go()">حفظ كلمة المرور الجديدة</button>
+<div id="msg" role="status"></div>
+</div>
 <script>
-var SB='https://mnjbxkngfsiwqamlksvl.supabase.co',KEY='sb_publishable_YnQYEg9w918LQNCSXINhfg_BWO9L6PW';
-var h=new URLSearchParams(location.hash.slice(1)),tok=h.get('access_token'),msg=document.getElementById('msg');
-if(h.get('error_description'))msg.textContent='انتهت صلاحية الرابط أو استُخدم من قبل. اطلب رابطاً جديداً من زر «نسيت كلمة المرور» في تطبيق الإدارة.';
-else if(!tok)msg.textContent='افتح هذه الصفحة من رابط إعادة التعيين الذي وصلك في البريد.';
-function go(){
- var a=document.getElementById('p1').value,b=document.getElementById('p2').value;
- if(!tok){msg.textContent='لا يوجد رمز صالح في الرابط. اطلب رابطاً جديداً من التطبيق.';return}
- if(a.length<8){msg.textContent='كلمة المرور يجب أن تكون 8 أحرف أو أكثر.';return}
- if(a!==b){msg.textContent='كلمتا المرور غير متطابقتين.';return}
- msg.textContent='جارٍ الحفظ…';
- fetch(SB+'/auth/v1/user',{method:'PUT',headers:{'apikey':KEY,'Authorization':'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({password:a})})
- .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.msg||d.message||r.status);return d})})
- .then(function(){msg.textContent='تم تعيين كلمة المرور الجديدة ✅ الآن افتح تطبيق الإدارة وسجّل الدخول ببريدك وكلمة المرور الجديدة.'})
- .catch(function(e){msg.textContent='تعذر الحفظ: '+e.message+' — اطلب رابطاً جديداً وحاول مجدداً.'});
+'use strict';
+/* إعداد واحد: مشروع TARAF STORE الصحيح والمفتاح العام فقط */
+var SB_URL='https://mnjbxkngfsiwqamlksvl.supabase.co';
+var SB_KEY='sb_publishable_YnQYEg9w918LQNCSXINhfg_BWO9L6PW';
+var h=new URLSearchParams(location.hash.slice(1));
+var tok=h.get('access_token');
+var msg=document.getElementById('msg');
+var btn=document.getElementById('btn');
+function errorText(status,d){
+  d=d||{};
+  var all=String((d.error_code||d.code||'')+' '+(d.msg||d.message||d.error_description||'')).toLowerCase();
+  if(status===429||/rate.?limit|too many/.test(all))
+    return 'أوقف Supabase إرسال الرسائل مؤقتاً من كثرة المحاولات، انتظر ثم اطلب رابطاً جديداً من تطبيق الإدارة.';
+  if(/weak_password|password.*(weak|short|at least)/.test(all))
+    return 'كلمة المرور ضعيفة أو قصيرة — اختر كلمة مرور أقوى (8 أحرف أو أكثر).';
+  if(/same_password|same as the old|different from the old/.test(all))
+    return 'كلمة المرور الجديدة مطابقة للقديمة — اختر كلمة مرور مختلفة.';
+  if(status===401||/expired|invalid.*token|jwt/.test(all))
+    return 'انتهت صلاحية رابط الاستعادة أو استُخدم من قبل — اطلب رابطاً جديداً من زر «نسيت كلمة المرور» في تطبيق الإدارة.';
+  if(d.msg||d.message)return 'تعذر حفظ كلمة المرور: '+(d.msg||d.message);
+  return 'تعذر حفظ كلمة المرور — رد الخادم '+status+'. حاول مجدداً أو اطلب رابطاً جديداً.';
 }
-</script></body></html>
+function setMsg(t){msg.textContent=t}
+if(h.get('error')||h.get('error_description')){
+  setMsg('انتهت صلاحية رابط الاستعادة أو استُخدم من قبل. اطلب رابطاً جديداً من زر «نسيت كلمة المرور» في تطبيق الإدارة.');
+  btn.disabled=true;
+}else if(!tok){
+  setMsg('افتح هذه الصفحة من رابط إعادة التعيين الذي وصلك في البريد.');
+  btn.disabled=true;
+}else{
+  /* التحقق من صلاحية جلسة الاستعادة قبل إتاحة الحفظ */
+  setMsg('جارٍ التحقق من صلاحية رابط الاستعادة…');
+  btn.disabled=true;
+  fetch(SB_URL+'/auth/v1/user',{headers:{'apikey':SB_KEY,'Authorization':'Bearer '+tok}})
+  .then(function(r){
+    return r.json().catch(function(){return{}}).then(function(d){
+      if(!r.ok)throw {status:r.status,body:d};
+      setMsg('الرابط صالح ✅ أدخل كلمة مرور جديدة لحساب '+(d.email||'الإدارة')+'.');
+      btn.disabled=false;
+    });
+  })
+  .catch(function(e){
+    if(e&&e.status)setMsg(errorText(e.status,e.body));
+    else setMsg('لا اتصال بالإنترنت حالياً — تحقق من الشبكة ثم أعد فتح رابط الاستعادة من البريد.');
+    btn.disabled=true;
+  });
+}
+function go(){
+  var a=document.getElementById('p1').value;
+  var b=document.getElementById('p2').value;
+  if(!tok){setMsg('لا يوجد رمز استعادة صالح في الرابط. اطلب رابطاً جديداً من تطبيق الإدارة.');return}
+  if(a.length<8){setMsg('كلمة المرور يجب أن تكون 8 أحرف أو أكثر.');return}
+  if(a!==b){setMsg('كلمتا المرور غير متطابقتين.');return}
+  btn.disabled=true;
+  setMsg('جارٍ حفظ كلمة المرور الجديدة…');
+  fetch(SB_URL+'/auth/v1/user',{
+    method:'PUT',
+    headers:{'apikey':SB_KEY,'Authorization':'Bearer '+tok,'Content-Type':'application/json'},
+    body:JSON.stringify({password:a})
+  })
+  .then(function(r){
+    return r.json().catch(function(){return{}}).then(function(d){
+      if(!r.ok)throw {status:r.status,body:d};
+      document.getElementById('p1').value='';
+      document.getElementById('p2').value='';
+      setMsg('تم تعيين كلمة المرور الجديدة ✅ الآن افتح تطبيق إدارة ترف ستور | TARAF STORE وسجّل الدخول سحابياً ببريدك وكلمة المرور الجديدة.');
+    });
+  })
+  .catch(function(e){
+    btn.disabled=false;
+    if(e&&e.status)setMsg(errorText(e.status,e.body));
+    else setMsg('لا اتصال بالإنترنت حالياً — لم تُحفظ كلمة المرور. تحقق من الشبكة وحاول مجدداً من نفس الرابط إن لم تنتهِ صلاحيته.');
+  });
+}
+</script>
+</body>
+</html>
